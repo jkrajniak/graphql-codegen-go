@@ -6,10 +6,10 @@ Generate Go structs from your GraphQL schema.
 This [code generator](https://blog.golang.org/generate) helps you derive Go structures directly from [GraphQL](https://graphql.org/) schema. The schema
 can be located either locally or can be fetched from GIT repository.
 
-Install it using `go get`:
+Install it using `go install` (Go 1.26 or newer):
 
 ```bash
-$ go get -u github.com/jkrajniak/graphql-codegen-go
+$ go install github.com/jkrajniak/graphql-codegen-go@latest
 ```
 ## Quick start
 
@@ -44,6 +44,8 @@ type Person struct {
 	Donts  []string  `json:"donts"`
 }
 ```
+
+Without `-out` the code is printed to stdout.
 
 Notice that not required (`weight`) fields are converted to the pointers. The `packageName` option is optional. The generator
 will try to derive the package name from the current running path of the code, or if run by `go:generate` from `$GOPACKAGE` env variable.
@@ -140,6 +142,19 @@ The GQL schema will be read from two local files, from GIT repository.
 
 The generator can work perfectly fine with the ```go:generate``` directive. The examples of how to include it can be found in `examples/` directory.
 
+
+## Enums, interfaces and custom scalars
+
+An enum `Color` becomes a string type `EnumColor` with one constant per value, such as `EnumColorRED`.
+
+An interface becomes a struct with `TypeName` and the fields declared on the interface. Fields that exist only
+on an implementing type are not part of it.
+
+A custom scalar is declared as an alias of `interface{}`, because its JSON representation is not known:
+
+```go
+type DateTime = interface{}
+```
 
 ## Union
 

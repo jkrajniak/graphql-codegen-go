@@ -64,7 +64,7 @@ func main() {
 	}
 
 	for _, o := range config.Outputs {
-		output, err := internal.NewFileOutput(o.OutputPath)
+		output, err := internal.NewOutput(o.OutputPath)
 		if err != nil {
 			panic(errors.Wrapf(err, "failed to create output to %s", o.OutputPath))
 		}

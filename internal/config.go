@@ -3,7 +3,6 @@ package internal
 import (
 	"gopkg.in/yaml.v2"
 	"io"
-	"io/ioutil"
 	"os"
 	"strconv"
 )
@@ -35,15 +34,15 @@ type GOGenerate struct {
 }
 
 type Config struct {
-	Schemas   []string
-	Outputs   []OutputItem
+	Schemas []string
+	Outputs []OutputItem
 
 	InPlace     bool
 	GoGenConfig *GOGenerate
 }
 
 func ReadConfigFromFile(f io.Reader) (Config, error) {
-	configYaml, err := ioutil.ReadAll(f)
+	configYaml, err := io.ReadAll(f)
 	if err != nil {
 		return Config{}, err
 	}
@@ -54,8 +53,8 @@ func ReadConfigFromFile(f io.Reader) (Config, error) {
 	}
 
 	c := Config{
-		Schemas:   yamlConfig.Schema,
-		Outputs:   []OutputItem{},
+		Schemas: yamlConfig.Schema,
+		Outputs: []OutputItem{},
 	}
 	for outPath, item := range yamlConfig.Generates {
 		c.Outputs = append(c.Outputs, OutputItem{

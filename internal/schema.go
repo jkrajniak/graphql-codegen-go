@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"fmt"
 	"github.com/jkrajniak/graphql-codegen-go/internal/readers"
 	"github.com/pkg/errors"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -33,7 +32,7 @@ func ReadSchemas(schemaPaths []string) ([]InputSchema, error) {
 }
 
 func LoadSchemas(inputSchemas []InputSchema) (*ast.SchemaDocument, error) {
-	sourceSchemas := []*ast.Source{validator.Prelude}  // include types
+	sourceSchemas := []*ast.Source{validator.Prelude} // include types
 	for _, inputSchema := range inputSchemas {
 		sourceSchemas = append(sourceSchemas, &ast.Source{
 			Name:    inputSchema.SourcePath,
@@ -50,7 +49,7 @@ func LoadSchemas(inputSchemas []InputSchema) (*ast.SchemaDocument, error) {
 		f := formatter.NewFormatter(os.Stderr)
 		os.Stderr.WriteString("Parsed schema:\n")
 		f.FormatSchemaDocument(doc)
-		return nil, fmt.Errorf(err.Message)
+		return nil, err
 	}
 
 	return doc, nil
