@@ -197,3 +197,9 @@ type Entity struct {
 	Etpt *Ett   `json:"etpt"`
 }
 ```
+
+A field that several members declare is also declared on the union struct itself, because Go's `encoding/json`
+ignores a name that appears in two embedded structs. Read it from there (`ett.Id`); the copies inside the
+members stay empty. If the members give it different types, its type is `interface{}` (types that differ only
+in nullability become a pointer). If its Go name would clash with `TypeName` or with a member type, it gets a
+`Field` suffix.

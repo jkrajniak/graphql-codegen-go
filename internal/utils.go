@@ -17,6 +17,16 @@ func inArray(item string, items []string) bool {
 	return false
 }
 
+// inStrings is the case-sensitive counterpart of inArray.
+func inStrings(item string, items []string) bool {
+	for _, v := range items {
+		if v == item {
+			return true
+		}
+	}
+	return false
+}
+
 type keywordMap map[string]bool
 
 func (t keywordMap) Set(key string) error {

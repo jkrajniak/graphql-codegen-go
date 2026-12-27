@@ -90,3 +90,34 @@ func TestGenerateKeepsListNesting(t *testing.T) {
 	assert.Contains(t, code, "Cells [][]int64 ")
 	assert.Contains(t, code, "Sparse [][]*string ")
 }
+
+// Fields with the same name in two embedded structs are ignored by encoding/json,
+// so a union has to declare them itself.
+func TestGenerateDeclaresFieldsSharedByUnionMembers(t *testing.T) {
+	schema := "type User {\n id: ID!\n tags: [String!]\n name: String!\n}\n" +
+		"type Bot {\n id: ID!\n tags: [String!]\n model: String!\n}\n" +
+		"union Actor = User | Bot\n"
+
+	code := generate(t, schema, nil)
+
+	assert.Contains(t, code, "type Actor struct {\n TypeName string `json:\"__typeName\"`\n Id string `json:\"id\"`\n Tags []string `json:\"tags\"`\n User\n Bot\n}")
+}
+
+func TestGenerateReconcilesSharedUnionFieldTypes(t *testing.T) {
+	schema := "type A {\n id: ID!\n size: Int!\n}\ntype B {\n id: ID\n size: String!\n}\nunion AB = A | B\n"
+
+	code := generate(t, schema, nil)
+
+	assert.Contains(t, code, "Id *string `json:\"id\"`\n Size interface{} `json:\"size\"`\n A\n B\n}")
+}
+
+func TestGenerateRenamesSharedUnionFieldsThatWouldClash(t *testing.T) {
+	schema := "type User {\n name: String!\n}\n" +
+		"type Post {\n user: ID!\n typeName: String!\n}\n" +
+		"type Comment {\n user: ID!\n typeName: String!\n}\n" +
+		"union Item = User | Post | Comment\n"
+
+	code := generate(t, schema, nil)
+
+	assert.Contains(t, code, "UserField string `json:\"user\"`\n TypeNameField string `json:\"typeName\"`\n User\n Post\n Comment\n}")
+}
