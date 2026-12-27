@@ -41,7 +41,7 @@ Generator behavior that is easy to miss:
 - A union becomes a struct with `TypeName` plus every member struct embedded.
 - Nullable fields and nullable list elements become pointers. Lists themselves never do.
 - Built-in scalars are mapped by `GQLTypesToGoTypes`; custom scalars become `interface{}` aliases. An interface becomes a struct holding only its own fields.
-- A union embeds its members, so `encoding/json` silently drops field names that two members share.
+- A union embeds its members and redeclares their shared fields on the outer struct (`sharedUnionFields`), since `encoding/json` drops names found in two embedded structs.
 
 ## Known traps
 

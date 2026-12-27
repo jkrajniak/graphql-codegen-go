@@ -122,6 +122,7 @@ func (g *GoGenerator) Generate(doc *ast.SchemaDocument) error {
 			}
 		} else if i.Kind == ast.Union {
 			fields := []string{fmt.Sprintf(FieldTPL, "TypeName", "string", "__typeName")}
+			fields = append(fields, sharedUnionFields(doc, i, enumMap)...)
 			fields = append(fields, i.Types...)
 			if err := declaredKeywords.Set(i.Name); err != nil {
 				return err
@@ -140,6 +141,51 @@ func (g *GoGenerator) Generate(doc *ast.SchemaDocument) error {
 	}
 
 	return nil
+}
+
+// sharedUnionFields declares the fields that several members of a union have in common.
+// encoding/json ignores a name found in two embedded structs, while a field of the outer
+// struct takes priority over both.
+func sharedUnionFields(doc *ast.SchemaDocument, union *ast.Definition, enumMap map[string]enum) []string {
+	var names []string
+	typesByName := map[string][]string{}
+	for _, member := range union.Types {
+		for _, f := range doc.Definitions.ForName(member).Fields {
+			if _, seen := typesByName[f.Name]; !seen {
+				names = append(names, f.Name)
+			}
+			typesByName[f.Name] = append(typesByName[f.Name], goType(f.Type, enumMap))
+		}
+	}
+
+	var fields []string
+	for _, name := range names {
+		if len(typesByName[name]) < 2 {
+			continue
+		}
+		goName := exportedName(name)
+		// TypeName and the embedded member types already use these Go names.
+		if goName == "TypeName" || inStrings(goName, union.Types) {
+			goName += "Field"
+		}
+		fields = append(fields, fmt.Sprintf(FieldTPL, goName, commonType(typesByName[name]), name))
+	}
+	return fields
+}
+
+// commonType returns a Go type that can hold a value of any of the given types.
+func commonType(typeNames []string) string {
+	base := strings.TrimPrefix(typeNames[0], "*")
+	result := base
+	for _, t := range typeNames {
+		if strings.TrimPrefix(t, "*") != base {
+			return "interface{}"
+		}
+		if strings.HasPrefix(t, "*") {
+			result = "*" + base
+		}
+	}
+	return result
 }
 
 // exportedName upper-cases the first letter. GraphQL names are ASCII only.
