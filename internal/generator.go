@@ -18,7 +18,7 @@ package %s
 }`
 
 	FieldTPL        = "  %s %s `json:\"%s\"`"
-	ListFieldTPL    = "  %s []%s `json:\"%s\"`"
+	ScalarTPL       = "type %s = interface{}"
 	EnumTypeDefTPL  = "type %s %s"
 	EnumDefConstTPL = "const %s%s %s = \"%s\""
 )
@@ -32,8 +32,7 @@ var GQLTypesToGoTypes = map[string]string{
 }
 
 type GoGenerator struct {
-	entities    []string
-	enumMapType map[string]string
+	entities []string
 
 	packageName   string
 	output        Outputer
@@ -58,7 +57,12 @@ func (g *GoGenerator) Generate(doc *ast.SchemaDocument) error {
 	reqEntities := resolveEntityDependencies(doc, g.entities, enumMap)
 
 	// Write enum const
-	for _, e := range enumMap {
+	// Iterate the definitions, not enumMap, to keep the output order stable.
+	for _, d := range doc.Definitions {
+		if d.Kind != ast.Enum || d.BuiltIn {
+			continue
+		}
+		e := enumMap[d.Name]
 		if len(reqEntities) > 0 && !inArray(e.TypeName, reqEntities) {
 			continue
 		}
@@ -88,27 +92,33 @@ func (g *GoGenerator) Generate(doc *ast.SchemaDocument) error {
 		if len(reqEntities) > 0 && !inArray(i.Name, reqEntities) {
 			continue
 		}
-		if i.Name == "Query" || i.Name == "Mutation" {
+		if i.BuiltIn || i.Name == "Query" || i.Name == "Mutation" {
 			continue
 		}
-		if i.Kind == ast.Object || i.Kind == ast.InputObject {
+		if i.Kind == ast.Object || i.Kind == ast.InputObject || i.Kind == ast.Interface {
 			var fields []string
+			if i.Kind == ast.Interface {
+				fields = append(fields, fmt.Sprintf(FieldTPL, "TypeName", "string", "__typeName"))
+			}
 			for _, f := range i.Fields {
-				typeName := resolveType(f.Type.Name(), enumMap, f.Type.NonNull)
-				fieldName := strings.Title(f.Name)
-				jsonFieldName := f.Name
-				if f.Type.Elem != nil { // list type
-					elemTypeName := resolveType(f.Type.Elem.Name(), enumMap, f.Type.Elem.NonNull)
-					fields = append(fields, fmt.Sprintf(ListFieldTPL, fieldName, elemTypeName, jsonFieldName))
-				} else {
-					fields = append(fields, fmt.Sprintf(FieldTPL, fieldName, typeName, jsonFieldName))
-				}
+				typeName := goType(f.Type, enumMap)
+				fields = append(fields, fmt.Sprintf(FieldTPL, exportedName(f.Name), typeName, f.Name))
 			}
 			if err := declaredKeywords.Set(i.Name); err != nil {
 				return err
 			}
 			if err := g.output.Writeln(fmt.Sprintf(StructTPL, i.Name, strings.Join(fields, "\n"))); err != nil {
 				return err
+			}
+		} else if i.Kind == ast.Scalar {
+			// The wire format of a custom scalar is unknown, so accept any JSON value.
+			if _, isMapped := GQLTypesToGoTypes[i.Name]; !isMapped {
+				if err := declaredKeywords.Set(i.Name); err != nil {
+					return err
+				}
+				if err := g.output.Writeln(fmt.Sprintf(ScalarTPL, i.Name)); err != nil {
+					return err
+				}
 			}
 		} else if i.Kind == ast.Union {
 			fields := []string{fmt.Sprintf(FieldTPL, "TypeName", "string", "__typeName")}
@@ -132,6 +142,19 @@ func (g *GoGenerator) Generate(doc *ast.SchemaDocument) error {
 	return nil
 }
 
+// exportedName upper-cases the first letter. GraphQL names are ASCII only.
+func exportedName(name string) string {
+	return strings.ToUpper(name[:1]) + name[1:]
+}
+
+// goType returns the Go type of a field. Lists can be nested and are never pointers.
+func goType(t *ast.Type, enumMap map[string]enum) string {
+	if t.Elem != nil {
+		return "[]" + goType(t.Elem, enumMap)
+	}
+	return resolveType(t.NamedType, enumMap, t.NonNull)
+}
+
 func resolveType(typeName string, enumMap map[string]enum, notNull bool) string {
 	if tName, hasType := GQLTypesToGoTypes[typeName]; hasType {
 		typeName = tName
@@ -145,12 +168,11 @@ func resolveType(typeName string, enumMap map[string]enum, notNull bool) string 
 	return typeName
 }
 
-
 func resolveEntityDependencies(doc *ast.SchemaDocument, reqEntities []string, enumMap map[string]enum) []string {
 	dependsOn := map[string][]string{}
 	for _, i := range doc.Definitions {
 		var depEntities []string
-		if i.Kind == ast.Object || i.Kind == ast.InputObject {
+		if i.Kind == ast.Object || i.Kind == ast.InputObject || i.Kind == ast.Interface {
 			for _, f := range i.Fields {
 				if en, hasEnum := enumMap[f.Type.Name()]; hasEnum {
 					depEntities = append(depEntities, en.TypeName)
@@ -200,4 +222,3 @@ func buildEnumMap(doc *ast.SchemaDocument) map[string]enum {
 	}
 	return enumMap
 }
-

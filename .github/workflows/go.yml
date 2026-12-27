@@ -13,13 +13,20 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # the minimum from go.mod (1.26) and the latest release
+        go-version: ['1.26', 'stable']
     steps:
     - uses: actions/checkout@v3
 
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.20'
+        go-version: ${{ matrix.go-version }}
+
+    - name: Generate examples
+      run: go generate ./examples/...
 
     - name: Build
       run: go build -v ./...

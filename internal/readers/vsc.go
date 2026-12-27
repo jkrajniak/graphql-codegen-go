@@ -1,12 +1,12 @@
 package readers
 
 import (
+	"github.com/go-git/go-billy/v5/memfs"
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/storage/memory"
 	"github.com/pkg/errors"
-	"gopkg.in/src-d/go-billy.v4/memfs"
-	"gopkg.in/src-d/go-git.v4"
-	"gopkg.in/src-d/go-git.v4/plumbing"
-	"gopkg.in/src-d/go-git.v4/storage/memory"
-	"io/ioutil"
+	"io"
 	"regexp"
 )
 
@@ -22,7 +22,7 @@ type GitReader struct {
 
 func NewGitReader(path string) *GitReader {
 	params := getParams(repoExp, path)
-	branchName := "master"
+	branchName := "" // empty means the remote HEAD
 	refName := ""
 	isRefCommitHash := false
 	if params["hashBranch"] == "#" {
@@ -46,10 +46,11 @@ func (g *GitReader) Read() ([]byte, error) {
 	var r *git.Repository
 	var err error
 
-	r, err = git.Clone(memory.NewStorage(), memFS, &git.CloneOptions{
-		URL:           g.repoURL,
-		ReferenceName: plumbing.NewBranchReferenceName(g.branchName),
-	})
+	options := &git.CloneOptions{URL: g.repoURL}
+	if g.branchName != "" {
+		options.ReferenceName = plumbing.NewBranchReferenceName(g.branchName)
+	}
+	r, err = git.Clone(memory.NewStorage(), memFS, options)
 	if err != nil {
 		if err.Error() == "reference not found" {
 			r, err = git.Clone(memory.NewStorage(), memFS, &git.CloneOptions{
@@ -76,7 +77,7 @@ func (g *GitReader) Read() ([]byte, error) {
 		return nil, err
 	}
 
-	return ioutil.ReadAll(file)
+	return io.ReadAll(file)
 }
 
 func getParams(regex *regexp.Regexp, str string) map[string]string {

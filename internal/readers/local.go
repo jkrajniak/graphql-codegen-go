@@ -1,6 +1,6 @@
 package readers
 
-import "io/ioutil"
+import "os"
 
 type LocalReader struct {
 	fName string
@@ -11,5 +11,5 @@ func NewLocalReader(fName string) *LocalReader {
 }
 
 func (l *LocalReader) Read() ([]byte, error) {
-	return ioutil.ReadFile(l.fName)
+	return os.ReadFile(l.fName)
 }

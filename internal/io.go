@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/format"
 	"os"
+	"path/filepath"
 )
 
 type Outputer interface {
@@ -34,8 +35,8 @@ func (o *STDOutput) Writeln(s string) error {
 func (o *STDOutput) Flush() error {
 	out, err := format.Source(o.buff)
 	if err != nil {
-		fmt.Println("Failed to format the source", err)
-		fmt.Println(string(o.buff))
+		fmt.Fprintln(os.Stderr, "Failed to format the source", err)
+		fmt.Fprintln(os.Stderr, string(o.buff))
 		return err
 	}
 	fmt.Print(string(out))
@@ -47,16 +48,23 @@ func (o *STDOutput) Close() error {
 }
 
 type FileOutput struct {
-	OutputFile *os.File
-	buff       []byte
+	path string
+	buff []byte
+}
+
+// NewOutput returns an output writing to the file at path, or to stdout if path is empty.
+func NewOutput(path string) (Outputer, error) {
+	if path == "" {
+		return NewSTDOutput(), nil
+	}
+	return NewFileOutput(path)
 }
 
 func NewFileOutput(fName string) (*FileOutput, error) {
-	file, err := os.Create(fName)
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(fName), 0777); err != nil {
 		return nil, err
 	}
-	return &FileOutput{OutputFile: file, buff: []byte{}}, nil
+	return &FileOutput{path: fName, buff: []byte{}}, nil
 }
 func (o *FileOutput) Write(s string) error {
 	o.buff = append(o.buff, []byte(s)...)
@@ -69,18 +77,15 @@ func (o *FileOutput) Writeln(s string) error {
 }
 
 func (o *FileOutput) Close() error {
-	if err := o.Flush(); err != nil {
-		return err
-	}
-	return o.OutputFile.Close()
+	return o.Flush()
 }
 
+// Flush formats the buffered source and only then replaces the file,
+// so a failed run leaves an existing file untouched.
 func (o *FileOutput) Flush() error {
 	out, err := format.Source(o.buff)
 	if err != nil {
 		return err
 	}
-
-	_, err = o.OutputFile.Write(out)
-	return err
+	return os.WriteFile(o.path, out, 0666)
 }
